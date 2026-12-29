@@ -1,0 +1,149 @@
+# Multi-Host Heterogeneous Update Script Template
+# update-all.sh — update packages + purge stale Docker resources across a homelab
+#
+# Usage:
+#   ./update-all.sh                    # update all hosts + purge Docker
+#   ./update-all.sh --dry-run          # show what would be done, no changes
+#   ./update-all.sh --no-update        # skip apt/dietpi updates, only purge Docker
+#   ./update-all.sh --host <name>      # operate on a single host only
+#   ./update-all.sh --install-only     # only install packages, no purge
+#
+# Prerequisites:
+#   - SSH key auth to all hosts (ssh-copy-id arkantu@<ip>)
+#   - apt-fast installed on Debian/Ubuntu hosts (sudo apt install apt-fast)
+#   - DietPi hosts: dietpi-update available
+
+HOSTS=(
+  # name         ip              ssh_user    update_method     sudo_method
+  "khazad-dum    192.168.0.100   arkantu     apt-fast         password"     # echo 'pass' | sudo -S
+  "rpi5-manager  192.168.0.105   arkantu     apt-fast         passwordless"
+  "rpi5-nas     192.168.0.193   arkantu     apt-fast         passwordless"
+  "rpi5-hailo   192.168.0.80    arkantu     apt-fast         passwordless"
+  "rpi3b-1      192.168.0.101   arkantu     dietpi           passwordless" # dietpi-update 1
+  "rpi3b-3      192.168.0.103   arkantu     dietpi           passwordless"
+  "rpi3b-4      192.168.0.104   arkantu     dietpi           passwordless"
+  # "rpi3b-2   192.168.0.102   arkantu     dietpi           passwordless"  # DOWN — physical check
+)
+
+# --- Parse args ---
+DRY_RUN=false
+NO_UPDATE=false
+SINGLE_HOST=""
+INSTALL_ONLY=false
+
+for arg in "$@"; do
+  case $arg in
+    --dry-run)      DRY_RUN=true ;;
+    --no-update)    NO_UPDATE=true ;;
+    --install-only) INSTALL_ONLY=true ;;
+    --host)         shift_next=true ;;
+    *) [ "$shift_next" = true ] && SINGLE_HOST="$arg" && shift_next=false ;;
+  esac
+done
+
+# --- Functions ---
+
+# Run a command on a remote host via SSH
+ssh_run() {
+  local ip=$1 user=$2 cmd=$3
+  ssh -o ConnectTimeout=15 -o BatchMode=yes ${user}@${ip} "$cmd"
+}
+
+# Get sudo prefix based on method
+sudo_prefix() {
+  local method=$1
+  case $method in
+    passwordless) echo "sudo" ;;
+    password)     echo "echo '${SUDO_PASS:-akelarre}' | sudo -S" ;;
+    *)            echo "sudo" ;;
+  esac
+}
+
+# Update packages on a host
+update_host() {
+  local name=$1 ip=$2 user=$3 method=$4 sudo_method=$5
+  echo "=== [$name] Updating ($method) ==="
+
+  if [ "$DRY_RUN" = true ]; then
+    echo "  (dry-run) Would update $name via $method"
+    return 0
+  fi
+
+  local sudocmd=$(sudo_prefix "$sudo_method")
+
+  case $method in
+    apt-fast)
+      ssh_run "$ip" "$user" "$sudocmd apt-fast update && $sudocmd apt-fast upgrade -y && $sudocmd apt-fast autoremove -y"
+      ;;
+    dietpi)
+      # DietPi uses dietpi-update (auto=1 for non-interactive)
+      ssh_run "$ip" "$user" "$sudocmd dietpi-update 1"
+      ;;
+    *)
+      # Fallback to standard apt
+      ssh_run "$ip" "$user" "$sudocmd apt update && $sudocmd apt upgrade -y && $sudocmd apt autoremove -y"
+      ;;
+  esac
+
+  return $?
+}
+
+# Purge stale Docker resources on a host
+purge_docker() {
+  local name=$1 ip=$2 user=$3 sudo_method=$4
+  echo "=== [$name] Purging stale Docker ==="
+
+  if [ "$DRY_RUN" = true ]; then
+    echo "  (dry-run) Would purge Docker on $name"
+    return 0
+  fi
+
+  local sudocmd=$(sudo_prefix "$sudo_method")
+
+  ssh_run "$ip" "$user" "
+    # Remove dangling images
+    $sudocmd docker image prune -f 2>/dev/null
+    # Remove stopped containers
+    $sudocmd docker container prune -f 2>/dev/null
+    # Remove unused volumes (be careful with named volumes!)
+    # $sudocmd docker volume prune -f 2>/dev/null  # UNCOMMENT IF SAFE
+    # Remove unused networks (not used by Swarm)
+    $sudocmd docker network prune -f 2>/dev/null
+    # Show disk usage after purge
+    $sudocmd docker system df 2>/dev/null
+  "
+
+  return $?
+}
+
+# --- Main loop ---
+
+for entry in "${HOSTS[@]}"; do
+  # Parse host entry (whitespace-separated)
+  read -r name ip user method sudo_method <<< "$entry"
+
+  # Skip if filtering by single host
+  if [ -n "$SINGLE_HOST" ] && [ "$name" != "$SINGLE_HOST" ]; then
+    continue
+  fi
+
+  # Check SSH connectivity first
+  if ! ssh -o ConnectTimeout=10 -o BatchMode=yes ${user}@${ip} "echo ok" >/dev/null 2>&1; then
+    echo "=== [$name] SKIP (unreachable) ==="
+    continue
+  fi
+
+  # Update packages
+  if [ "$NO_UPDATE" = false ]; then
+    update_host "$name" "$ip" "$user" "$method" "$sudo_method"
+  fi
+
+  # Purge Docker
+  if [ "$INSTALL_ONLY" = false ]; then
+    purge_docker "$name" "$ip" "$user" "$sudo_method"
+  fi
+
+  echo ""
+done
+
+echo "=== Done ==="

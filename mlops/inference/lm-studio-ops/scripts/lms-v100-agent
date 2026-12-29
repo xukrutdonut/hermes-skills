@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Carga el modelo de agente (Qwen3.6-35B-A3B-MTP) con la config que NO entra en bucle.
+# ctx 32768: con 8192 y salidas de nvidia-smi el servidor devuelve
+#   "request (N tokens) exceeds the available context size" y LM Studio reintenta
+#   en bucle (medido 2026-11-07: 51 reintentos, request 16556 -> 24928 tokens).
+# parallel 1: un solo slot, el bucle de reintentos no se multiplica.
+set -euo pipefail
+MODEL="${1:-qwen3.6-35b-a3b-mtp}"
+CTX="${CTX:-32768}"
+lms unload --all >/dev/null 2>&1 || true
+lms load "$MODEL" --gpu max --context-length "$CTX" --parallel 1 -y
+lms server start 2>/dev/null | tail -1
+echo "listo: $MODEL ctx $CTX parallel 1 en http://127.0.0.1:1234/v1"
+echo "en el chat de LM Studio: plugin openterminal (no nano-fs-tools) y PLAN OBLIGATORIO en el system prompt"

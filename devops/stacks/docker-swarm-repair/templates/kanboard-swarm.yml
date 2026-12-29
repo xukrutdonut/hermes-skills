@@ -1,0 +1,21 @@
+version: "3.8"
+
+services:
+  kanboard:
+    image: kanboard/kanboard:latest
+    hostname: kanboard
+    environment:
+      DATABASE_URL: sqlite:/var/lib/kanboard/db/db.sqlite
+      ENABLE_XFRAME: "0"
+    volumes:
+      - /mnt/ssd-fast/kanboard/data:/var/lib/kanboard/db
+      - /mnt/ssd-fast/kanboard/plugins:/var/www/app/plugins
+    ports:
+      - "8010:80"
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: any

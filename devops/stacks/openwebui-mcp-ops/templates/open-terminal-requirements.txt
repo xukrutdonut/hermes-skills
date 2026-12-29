@@ -1,0 +1,33 @@
+# requirements.txt para templates/open-terminal-tools.Dockerfile
+# Copiar junto al Dockerfile. Se instala con -c base-constraints.txt, asi que
+# cualquier paquete que exija subir una dependencia base hara fallar el build:
+# en ese caso quitar el paquete, no relajar el constraint.
+
+# base / tooling
+pip setuptools wheel uv pipx virtualenv
+pytest pytest-cov pytest-asyncio pytest-mock pre-commit
+ruff black mypy rich typer click tqdm tenacity
+python-dotenv pyyaml toml orjson python-dateutil arrow humanize tabulate
+filelock watchdog psutil
+
+# HTTP / scraping
+requests httpx[http2] aiohttp aiofiles websockets
+beautifulsoup4 lxml trafilatura readability-lxml feedparser
+markdownify youtube-transcript-api
+
+# datos
+numpy pandas polars pyarrow duckdb scipy scikit-learn statsmodels
+matplotlib seaborn openpyxl xlsxwriter faiss-cpu
+sqlalchemy psycopg[binary] pymysql redis boto3
+
+# documentos
+pypdf pdfplumber python-docx python-pptx python-frontmatter jinja2
+qrcode[pil] pillow
+
+# SDKs de IA
+openai anthropic google-genai ollama litellm groq mistralai tiktoken
+huggingface_hub datasets wandb
+
+# IA agentica
+mcp fastmcp openai-agents pydantic-ai smolagents instructor
+langchain langchain-community langchain-openai langgraph

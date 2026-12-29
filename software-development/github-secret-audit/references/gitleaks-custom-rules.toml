@@ -1,0 +1,28 @@
+# Reglas extra de gitleaks — completan el set built-in para repos de homelab/infra.
+# Uso: gitleaks detect/gitscan con esta config además de ladefault, o fusionarlas.
+# Sin allowlist de docs/tests a propósito: la clasificación (propio/fork, autor,
+# placeholders) se hace después, en el agregado — una allowlist aquí ocultaría fugas reales.
+
+[[rules]]
+id = "private-key-block"
+description = "Material de clave privada PEM"
+regex = '''-----BEGIN[ A-Za-z0-9-]*PRIVATE KEY-----'''
+keywords = ["-----BEGIN"]
+
+[[rules]]
+id = "credentials-in-url"
+description = "user:password incrustado en una URL de conexión"
+regex = '''(?i)\b[a-z][a-z0-9+.-]{2,}://[^/\s:@]+:[^/\s@:]{3,}@[^\s/@]+'''
+keywords = ["://"]
+
+[[rules]]
+id = "password-assignment"
+description = "Asignación explícita de password/secret con valor concreto"
+regex = '''(?i)\b(password|passwd|pwd|secret)\b\s*[:=]\s*["']?[^\s"']{6,}'''
+keywords = ["password", "passwd", "secret"]
+
+[[rules]]
+id = "secret-token-assignment"
+description = "Asignación de api_key/token/secret_key con valor opaco largo"
+regex = '''(?i)\b(api[_-]?key|access[_-]?token|auth[_-]?token|secret[_-]?key)\b\s*[:=]\s*["']?[A-Za-z0-9_\-]{16,}'''
+keywords = ["api_key", "token", "secret_key"]

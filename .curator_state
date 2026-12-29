@@ -1,0 +1,9 @@
+{
+  "last_report_path": "/home/arkantu/.hermes/logs/curator/20261228-192619",
+  "last_run_at": "2026-12-28T19:26:19.143300+00:00",
+  "last_run_duration_seconds": 5.609983,
+  "last_run_summary": "auto: no changes; llm: skipped (consolidation off)",
+  "last_run_summary_shown_at": "2026-12-28T19:26:19.143300+00:00",
+  "paused": false,
+  "run_count": 51
+}

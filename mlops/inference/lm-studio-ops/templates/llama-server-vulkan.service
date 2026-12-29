@@ -1,0 +1,33 @@
+[Unit]
+# llama.cpp Vulkan server as a host service (no container, no llmster).
+# Place at /etc/systemd/system/<name>.service; adjust paths/user.
+Description=llama.cpp Vulkan server (<model>) on <gpu>
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Must be able to open /dev/dri (group video/render).
+User=<user>
+Group=<user>
+WorkingDirectory=<home>/<engine-dir>
+Environment=HOME=<home>
+# The static build carries libggml* next to the binary; point LD_LIBRARY_PATH at it.
+Environment=LD_LIBRARY_PATH=<home>/<engine-dir>
+# ARM nodes often expose an integrated GPU too (e.g. V3D) -> pin the discrete card.
+Environment=GGML_VK_VISIBLE_DEVICES=0
+ExecStart=<home>/<engine-dir>/llama-server \
+  --model <home>/models/<org>/<repo>-GGUF/<file>.gguf \
+  --alias <model-id> \
+  --n-gpu-layers 999 \
+  --ctx-size 8192 \
+  --host 0.0.0.0 --port 1235 \
+  --jinja --no-webui -t 4
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+StandardOutput=append:<home>/<engine-dir>/llama-server.log
+StandardError=append:<home>/<engine-dir>/llama-server.log
+
+[Install]
+WantedBy=multi-user.target

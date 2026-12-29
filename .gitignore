@@ -1,0 +1,9 @@
+.archive/
+__pycache__/
+*.pyc
+.locks/
+.hub/
+.curator_ledger.jsonl
+.curator_backups/
+.usage.json
+.locks/

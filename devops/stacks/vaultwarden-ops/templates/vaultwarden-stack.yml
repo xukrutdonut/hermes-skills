@@ -1,0 +1,43 @@
+# Vaultwarden como stack PROPIO en el swarm rpi3b, unido a la red overlay externa del
+# security-stack (asi NPM lo alcanza por el alias, sin publicar puerto al host).
+# NO anadir este servicio al yml de security-stack-rpi3b: ese compose esta desactualizado
+# respecto al stack desplegado y un redeploy regeneraria todos los servicios con rutas viejas.
+# Desplegar: subir a .101 por stdin (scp puede fallar) y
+#   docker stack deploy -c ~/vaultwarden-stack.yml vaultwarden --with-registry-auth
+version: '3.8'
+
+services:
+  vaultwarden:
+    image: vaultwarden/server:latest
+    # user root para escribir sobre el bind mount gluster (root-only en host)
+    user: "0:0"
+    environment:
+      DOMAIN: "https://vault.serviciosylaboratoriodomestico.site"
+      WEBSOCKET_ENABLED: "true"
+      SIGNUPS_ALLOWED: "false"
+      SIGNUPS_VERIFY: "false"
+      INVITATIONS_ALLOWED: "true"
+      ADMIN_TOKEN: ""   # fijar tras crear la cuenta admin (evitar token en compose)
+      SHOW_PASSWORD_HINT: "false"
+      TZ: "Europe/Madrid"
+    volumes:
+      - /mnt/swarm-gluster/swarm-storage/security-stack/vaultwarden:/data
+    networks:
+      vault-net:
+        aliases:
+          - vaultwarden
+    deploy:
+      mode: replicated
+      replicas: 1
+      restart_policy:
+        condition: any
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 64M
+
+networks:
+  vault-net:
+    external: true
+    name: security-stack-rpi3b_default
